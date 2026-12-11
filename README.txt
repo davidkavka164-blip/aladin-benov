@@ -21,11 +21,12 @@ Hostování přes HTTPS. Android: Chrome > Instalovat aplikaci. iPhone: Safari >
 Neoficiální nezávislé zobrazení meteorologických dat.
 
 DRUH SRÁŽEK V GRAFU
-- Zelená část sloupce = déšť (celkový úhrn po odečtení sněhové složky),
-  modrá = sníh v mm vodního ekvivalentu, nikoli výška nového sněhu v cm.
+- Modrá část sloupce = déšť (celkový úhrn po odečtení sněhové složky),
+  zelená = sníh v mm vodního ekvivalentu, nikoli výška nového sněhu v cm.
 - Smíšené srážky mají obě barvy v jednom sloupci. Výška sloupce zůstává stejná
   jako dříve. Šedá znamená, že pro danou hodinu chybí sněhová složka.
 - ALADIN: hodinové rozdíly kumulativních polí SURFPREC_TOTAL a SURFSNOWFALL.
   ECMWF: tp a sf ze stejného běhu, rozpočítané na hodinové průměry stejně
   jako původní srážky. Druh srážek se neodhaduje z venkovní teploty.
 - Zobrazení nerozlišuje mrznoucí déšť, kroupy ani jiné další druhy srážek.
+- Horní mez srážkové osy je nejméně 5 mm/h a při větších srážkách roste.

@@ -20,9 +20,10 @@ main { padding:0; }
 .key.wind { background:#c21882; } .key.gust { background:#2672b8; } .key.direction { background:#e21b1b; }
 .legend span { white-space:nowrap; }
 .key.rain,.key.snow,.key.precip-unknown { height:9px; margin-right:3px; }
-.key.rain { background:#27834b; } .key.snow { background:#2879d0; } .key.precip-unknown { background:#717784; } .key.humidity { background:#173d70; } .key.pressure { background:#e68120; }
+.key.rain { background:#2879d0; } .key.snow { background:#27834b; } .key.precip-unknown { background:#717784; } .key.humidity { background:#173d70; } .key.pressure { background:#e68120; }
 .chart-scroll { width:100%; overflow:visible; }
 .chart { display:block; width:100%; min-width:0; height:auto; background:#fff; }
 .error { margin:10px 8px; padding:8px 10px; border:1px solid #c77; background:#fff3f3; color:#8a1111; font-size:14px; }
 footer { padding:10px 14px 18px; font-size:11px; line-height:1.5; color:#555; }
 @media (max-width:520px) { .top{padding:10px 10px 7px}.place{font-size:17px}.plot-heading{display:block;line-height:1.6}.legend{margin-top:1px}main{padding:0}.meteogram-sheet{padding:0 4px} }
+.precip-note { margin:0 6px 5px; font-size:11px; color:#555; }
