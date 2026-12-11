@@ -33,6 +33,8 @@ CHMI_FIELDS = {
     "precipitation": "SURFPREC_TOTAL",
 }
 
+CHMI_OPTIONAL_FIELDS = {"snowfall": "SURFSNOWFALL"}
+
 ECMWF_PARAMS = [
     "2t", "2d", "msl", "tp", "10u", "10v", "10fg",
     "tcc", "lcc", "mcc", "hcc",
@@ -82,7 +84,7 @@ def find_chmi_runs():
             if not run.endswith(cycle):
                 continue
             item = runs.setdefault(run, {})
-            for variable, suffix in CHMI_FIELDS.items():
+            for variable, suffix in {**CHMI_FIELDS, **CHMI_OPTIONAL_FIELDS}.items():
                 if f"_{suffix}." in name:
                     item[variable] = urljoin(directory, name)
 
@@ -129,7 +131,7 @@ def read_chmi_field(url, variable):
             finally:
                 eccodes.codes_release(gid)
 
-    required = range(1, 73) if variable == "precipitation" else range(0, 73)
+    required = range(1, 73) if variable in ("precipitation", "snowfall") else range(0, 73)
     missing = [hour for hour in required if hour not in values]
     if missing:
         raise RuntimeError(
@@ -141,13 +143,19 @@ def read_chmi_field(url, variable):
 def load_chmi(run, files):
     print(f"Načítám ČHMÚ ALADIN 1 km, běh {run} UTC")
     raw = {}
-    for variable, url in files.items():
+    for variable in CHMI_FIELDS:
+        url = files[variable]
         print(f"  ČHMÚ {variable}: {url}")
         raw[variable] = read_chmi_field(url, variable)
+    if "snowfall" in files:
+        try:
+            raw["snowfall"] = read_chmi_field(files["snowfall"], "snowfall")
+        except Exception as exc:
+            print(f"  Upozornění: ČHMÚ sněžení není dostupné: {exc}")
 
     hourly = {name: [None] * 73 for name in CHMI_FIELDS}
     for variable, values in raw.items():
-        if variable != "precipitation":
+        if variable not in ("precipitation", "snowfall"):
             hourly[variable] = [values[h] for h in range(73)]
 
     # SURFPREC_TOTAL is a running total from the start of the ALADIN run.
@@ -158,6 +166,15 @@ def load_chmi(run, files):
         current = cumulative[hour]
         amount = current - previous
         hourly["precipitation"][hour] = max(0.0, amount)
+
+    # ČHMÚ publishes both run totals in kg/m² (= mm of water).
+    # Its local table, not a generic GRIB1 parameter alias, specifies the units.
+    snow = raw.get("snowfall", {})
+    hourly["snowfall"] = [0.0] + [
+        accumulation_rate(snow.get(h - 1, 0.0) if h == 1 else snow.get(h - 1),
+                          snow.get(h), 1)
+        for h in range(1, 73)
+    ]
 
     print("  ČHMÚ srážky – kumulativní vzorek:",
           [round(cumulative[h], 4) for h in range(1, min(7, len(cumulative)) + 1)])
@@ -172,6 +189,39 @@ def relative_humidity_from_dewpoint(temp_k, dewpoint_k):
     a, b = 17.625, 243.04
     exponent = (a * dew_c / (b + dew_c)) - (a * temp_c / (b + temp_c))
     return max(0.0, min(100.0, 100.0 * math.exp(exponent)))
+
+
+def accumulation_rate(start, end, hours):
+    if start is None or end is None:
+        return None
+    return max(0.0, end - start) / hours
+
+
+def load_ecmwf_snow(client, run_date, run_time, requested_steps, offset):
+    # Keep optional snowfall independent of the existing required forecast.
+    try:
+        with tempfile.TemporaryDirectory() as directory:
+            target = os.path.join(directory, "ecmwf_snow.grib2")
+            client.retrieve(date=run_date, time=run_time, stream="oper", type="fc",
+                            step=requested_steps, param="sf", levtype="sfc", target=target)
+            totals = {}
+            with open(target, "rb") as stream:
+                while True:
+                    gid = eccodes.codes_grib_new_from_file(stream)
+                    if gid is None:
+                        break
+                    try:
+                        step = grib_get(gid, "step")
+                        if grib_get(gid, "shortName") == "sf" and step is not None:
+                            value = nearest_value(gid)
+                            if value is not None:
+                                totals[int(step) - offset] = value * 1000.0
+                    finally:
+                        eccodes.codes_release(gid)
+            return totals
+    except Exception as exc:
+        print(f"  Upozornění: ECMWF sněžení není dostupné: {exc}")
+        return {}
 
 
 def load_ecmwf(run, offset=0):
@@ -223,6 +273,7 @@ def load_ecmwf(run, offset=0):
     if missing_gust:
         print(f"  Upozornění: ECMWF nemá nárazy větru pro kroky {missing_gust[:8]}")
 
+    snow = load_ecmwf_snow(client, run_date, run_time, requested_steps, offset)
     points = {}
     for step in ECMWF_STEPS:
         temp_k = raw["2t"][step]
@@ -240,6 +291,7 @@ def load_ecmwf(run, offset=0):
             "cloud_cover_low": raw["lcc"][step] * 100.0 if raw["lcc"][step] is not None else None,
             "cloud_cover_mid": raw["mcc"][step] * 100.0 if raw["mcc"][step] is not None else None,
             "cloud_cover_high": raw["hcc"][step] * 100.0 if raw["hcc"][step] is not None else None,
+            "snowfall_total_mm": snow.get(step),
             "precipitation_total_mm": raw["tp"][step] * 1000.0 if raw["tp"][step] is not None else None,
         }
     return points
@@ -283,7 +335,7 @@ def merge_forecasts(base, chmi, ecmwf):
     for name in names:
         result[name][:73] = chmi[name]
     result["precipitation"][:73] = chmi["precipitation"]
-    result["snowfall"] = [None] * 169
+    result["snowfall"][:73] = chmi["snowfall"]
 
     for hour in range(73):
         wind_u[hour], wind_v[hour] = wind_components(
@@ -318,8 +370,13 @@ def merge_forecasts(base, chmi, ecmwf):
         if amount is None or not math.isfinite(amount):
             raise RuntimeError(f"ECMWF: nelze vypočítat srážky mezi {low} a {high} h")
         rate = max(0.0, amount) / (high - low)
+        # For the first interval use the original ECMWF 72 h snow value,
+        # not the unrelated ALADIN accumulation from the preceding panel.
+        snow_rate = accumulation_rate(ecmwf[low].get("snowfall_total_mm"),
+                                      right.get("snowfall_total_mm"), high - low)
         for hour in range(low + 1, high + 1):
             result["precipitation"][hour] = rate
+            result["snowfall"][hour] = snow_rate
 
     result["wind_speed_10m"] = [None] * 169
     result["wind_direction_10m"] = [None] * 169

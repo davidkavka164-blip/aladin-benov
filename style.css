@@ -18,7 +18,9 @@ main { padding:0; }
 .key { display:inline-block; width:18px; height:3px; vertical-align:middle; margin-left:3px; }
 .key.temp { background:#ed1717; } .key.cloud { height:9px; background:#9ca3aa; opacity:.8; } .key.cloudlow { background:#555b62; } .key.cloudmid { background:#557dba; } .key.cloudhigh { background:#d18a36; }
 .key.wind { background:#c21882; } .key.gust { background:#2672b8; } .key.direction { background:#e21b1b; }
-.key.rain { height:9px; background:#2879d0; } .key.humidity { background:#173d70; } .key.pressure { background:#e68120; }
+.legend span { white-space:nowrap; }
+.key.rain,.key.snow,.key.precip-unknown { height:9px; margin-right:3px; }
+.key.rain { background:#27834b; } .key.snow { background:#2879d0; } .key.precip-unknown { background:#717784; } .key.humidity { background:#173d70; } .key.pressure { background:#e68120; }
 .chart-scroll { width:100%; overflow:visible; }
 .chart { display:block; width:100%; min-width:0; height:auto; background:#fff; }
 .error { margin:10px 8px; padding:8px 10px; border:1px solid #c77; background:#fff3f3; color:#8a1111; font-size:14px; }

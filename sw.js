@@ -1,6 +1,6 @@
 'use strict';
-const CACHE='aladin-benov-v18';
-const APP_FILES=['./','./index.html','./style.css','./app.js','./manifest.webmanifest','./icon.svg','./data/forecast.json'];
+const CACHE='aladin-benov-v19';
+const APP_FILES=['./','./index.html','./style.css?v=9','./app.js?v=19','./manifest.webmanifest','./icon.svg','./data/forecast.json'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(APP_FILES);await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(key=>key.startsWith('aladin-benov-')&&key!==CACHE).map(key=>caches.delete(key)));await self.clients.claim();})()));
 self.addEventListener('fetch',event=>{
